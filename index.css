@@ -6,7 +6,7 @@
 }
 .tab-calc, .t-calc { --c: var(--blue); }
 .tab-compare, .t-compare { --c: var(--violet); }
-.tab-prepay, .t-prepay { --c: var(--green); }
+.prepay { --c: var(--green); }
 .tab-quote, .t-quote { --c: var(--amber); }
 .tab-saved, .t-saved { --c: var(--pink); }
 
@@ -43,7 +43,7 @@ header img { flex: none; }
 .pop button:hover { background: var(--soft); }
 
 /* Tab: mỗi tab một màu, tab đang mở được tô kín */
-.tabs { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; background: #fff; z-index: 10; }
+.tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; background: #fff; z-index: 10; }
 .tabs button { border: 0; background: none; color: var(--mute); display: grid; justify-items: center; align-content: center; gap: 2px; padding: 0; font-size: 13px; min-height: 54px; }
 .tabs svg { width: 22px; height: 22px; fill: none; stroke: var(--c); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .tabs [aria-current] { background: var(--c); color: #fff; box-shadow: 0 6px 14px -4px var(--c); }
@@ -113,6 +113,17 @@ input[type=range] { width: 100%; height: 32px; margin: 0; accent-color: var(--c)
 .read .save { font-size: 32px; line-height: 1.2; }
 .win { background: #ecfdf5; border-color: #a7f3d0; } .win b { color: #047857; }
 .lose { background: #fff5f6; border-color: #fecdd5; } .lose b { color: var(--red); }
+
+/* Khối trả bớt nợ trước hạn */
+.prepay { display: block; }
+.prepay summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; cursor: pointer; list-style: none; border-radius: 8px; }
+.prepay summary::-webkit-details-marker { display: none; }
+.prepay summary::after { content: "+"; flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; background: #ecfdf5; color: var(--green); font-size: 24px; font-weight: 800; }
+.prepay[open] summary::after { content: "−"; }
+.prepay .split { margin-top: 16px; }
+.prepay .split > div { display: grid; align-content: start; }
+.outcome { gap: 14px; }
+.field > .mute { margin-top: 4px; }
 
 /* Gói vay và khoản đã lưu */
 .offers { display: grid; gap: 14px; }

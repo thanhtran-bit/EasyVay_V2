@@ -7,7 +7,6 @@ import { Quote } from './utils/parseQuote';
 import { analyticsOn, getConsent, setConsent, track } from './utils/analytics';
 import CalcTab from './components/CalcTab';
 import CompareTab from './components/CompareTab';
-import PrepayTab from './components/PrepayTab';
 import QuoteTab from './components/QuoteTab';
 import SavedTab from './components/SavedTab';
 import FeedbackModal from './components/FeedbackModal';
@@ -17,7 +16,6 @@ import Tour, { STEPS } from './components/Tour';
 const TABS: { id: TabId; label: string; icon: string }[] = [
   { id: 'calc', label: 'Tính', icon: 'M5 3h14v18H5zM8 7h8M8 12h2M14 12h2M8 16h2M14 16h2' },
   { id: 'compare', label: 'So sánh', icon: 'M5 20V10M12 20V4M19 20v-7' },
-  { id: 'prepay', label: 'Trả trước', icon: 'M12 3v13M6 11l6 6 6-6M5 21h14' },
   { id: 'quote', label: 'Báo giá', icon: 'M4 5h16v11H10l-5 4v-4H4zM8 9h8M8 12h5' },
   { id: 'saved', label: 'Đã lưu', icon: 'M6 3h12v18l-6-4-6 4z' },
 ];
@@ -197,7 +195,6 @@ const App: React.FC = () => {
         <main className="wrap">
           {tab === 'calc' && <CalcTab s={s} set={set} v={v} errors={errors} loan={loan} result={result} />}
           {tab === 'compare' && <CompareTab s={s} set={set} loan={loan} onUse={(o) => { set({ rate: o.rate, fix: o.fix, float: o.float }); go('calc'); setToast('Đã dùng gói này để tính'); }} />}
-          {tab === 'prepay' && <PrepayTab s={s} set={set} v={v} errors={errors} loan={loan} result={result} />}
           {tab === 'quote' && <QuoteTab onApply={applyQuote} />}
           {tab === 'saved' && (
             <SavedTab

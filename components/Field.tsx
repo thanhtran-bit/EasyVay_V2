@@ -10,12 +10,13 @@ interface Props {
   text?: boolean;
   tone?: 'price' | 'green' | 'amber' | 'indigo' | 'red';
   error?: string;
+  hint?: string;
   placeholder?: string;
   tour?: string;
   maxLength?: number;
 }
 
-const Field: React.FC<Props> = ({ label, value, onChange, unit, money, text, tone, error, placeholder, tour, maxLength }) => {
+const Field: React.FC<Props> = ({ label, value, onChange, unit, money, text, tone, error, hint, placeholder, tour, maxLength }) => {
   const id = useId();
   return (
     <div className={`field ${tone ?? ''} ${error ? 'bad' : ''}`} data-tour={tour}>
@@ -29,12 +30,12 @@ const Field: React.FC<Props> = ({ label, value, onChange, unit, money, text, ton
           placeholder={placeholder}
           maxLength={maxLength ?? 14}
           aria-invalid={!!error}
-          aria-describedby={error ? `${id}-e` : undefined}
+          aria-describedby={error ? `${id}-e` : hint ? `${id}-h` : undefined}
           onChange={(e) => onChange(money ? digits(e.target.value) : e.target.value)}
         />
         {unit && <span>{unit}</span>}
       </div>
-      {error && <p className="err" id={`${id}-e`}>{error}</p>}
+      {error ? <p className="err" id={`${id}-e`}>{error}</p> : hint && <p className="mute" id={`${id}-h`}>{hint}</p>}
     </div>
   );
 };
@@ -48,14 +49,16 @@ interface SliderProps {
   step?: number;
   onChange: (v: number) => void;
   tour?: string;
+  hint?: string;
 }
 
-export const Slider: React.FC<SliderProps> = ({ label, display, tour, onChange, ...rest }) => {
+export const Slider: React.FC<SliderProps> = ({ label, display, tour, hint, onChange, ...rest }) => {
   const id = useId();
   return (
     <div className="field" data-tour={tour}>
       <label htmlFor={id}>{label} <span>{display}</span></label>
-      <input id={id} type="range" {...rest} aria-valuetext={display} onChange={(e) => onChange(Number(e.target.value))} />
+      <input id={id} type="range" {...rest} aria-valuetext={display} aria-describedby={hint ? `${id}-h` : undefined} onChange={(e) => onChange(Number(e.target.value))} />
+      {hint && <p className="mute" id={`${id}-h`}>{hint}</p>}
     </div>
   );
 };

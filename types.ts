@@ -1,4 +1,4 @@
-export type TabId = 'calc' | 'compare' | 'prepay' | 'quote' | 'saved';
+export type TabId = 'calc' | 'compare' | 'quote' | 'saved';
 
 export interface Offer {
   name: string;

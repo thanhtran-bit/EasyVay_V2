@@ -3,6 +3,7 @@ import { Errors, Inputs, Loan, Result, Values } from '../types';
 import { TERM_MAX, TERM_MIN } from '../utils/loan';
 import { pct, short, vnd } from '../utils/format';
 import Field, { Slider } from './Field';
+import PrepayPanel from './PrepayPanel';
 
 interface Props {
   s: Inputs;
@@ -81,6 +82,8 @@ const CalcTab: React.FC<Props> = ({ s, set, v, errors, loan, result }) => {
           </div>
         </section>
       </div>
+
+      <PrepayPanel s={s} set={set} v={v} errors={errors} loan={loan} result={result} />
 
       <section className="card" data-tour="schedule">
         <h2>Lịch trả nợ theo năm</h2>
