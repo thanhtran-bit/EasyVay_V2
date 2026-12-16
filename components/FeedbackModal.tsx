@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import Field from './Field';
+import { track } from '../utils/analytics';
 
 const OWNER = 'tdtthanh1311@gmail.com';
 const RATING = ['', 'Rất tệ', 'Chưa tốt', 'Tạm ổn', 'Tốt', 'Rất tốt'];
@@ -42,6 +43,7 @@ const FeedbackModal: React.FC<{ onClose: () => void }> = ({ onClose }) => {
       const data = await res.json().catch(() => ({}));
       if (!res.ok || String(data.success) !== 'true') throw new Error(data.message || String(res.status));
       setState('sent');
+      track('feedback_sent');
     } catch {
       setState('failed');
     }

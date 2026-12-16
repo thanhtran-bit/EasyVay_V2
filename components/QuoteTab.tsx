@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { parseQuote, Quote } from '../utils/parseQuote';
 import { pct } from '../utils/format';
+import { track } from '../utils/analytics';
 
 interface Props {
   onApply: (q: Quote, target: 'A' | 'B' | 'C') => void;
@@ -24,7 +25,7 @@ const QuoteTab: React.FC<Props> = ({ onApply }) => {
           <label htmlFor="quote">Nội dung tin nhắn</label>
           <textarea id="quote" rows={7} maxLength={3000} value={text} onChange={(e) => { setText(e.target.value); setQuote(null); }} placeholder={`Ví dụ: ${SAMPLE}`} />
         </div>
-        <button className="main" data-tour="quoteRead" disabled={!text.trim()} onClick={() => setQuote(parseQuote(text))}>Đọc báo giá</button>
+        <button className="main" data-tour="quoteRead" disabled={!text.trim()} onClick={() => { track('read_quote'); setQuote(parseQuote(text)); }}>Đọc báo giá</button>
         {!text && <button onClick={() => setText(SAMPLE)}>Dùng tin nhắn ví dụ</button>}
       </section>
 
