@@ -1,160 +1,213 @@
-
-import React, { useState, useMemo } from 'react';
-import { LoanInputs } from './types';
-import { calculateLoan } from './utils/calculations';
-import InputSection from './components/InputSection';
-import SummaryCards from './components/SummaryCards';
-import Visualizations from './components/Visualizations';
-import AmortizationTable from './components/AmortizationTable';
-import AIAdvisor from './components/AIAdvisor';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Inputs, Offer, SavedLoan, TabId, Values } from './types';
+import { calculate, TERM_MAX, TERM_MIN, toLoan, validate } from './utils/loan';
+import { loadInitial, loadSaved, markTour, saveDraft, shareUrl, storeSaved, tourSeen } from './utils/storage';
+import { pct, short, vnd } from './utils/format';
+import { Quote } from './utils/parseQuote';
+import CalcTab from './components/CalcTab';
+import CompareTab from './components/CompareTab';
+import PrepayTab from './components/PrepayTab';
+import QuoteTab from './components/QuoteTab';
+import SavedTab from './components/SavedTab';
 import FeedbackModal from './components/FeedbackModal';
-import { formatVND } from './utils/format';
+import PrintReport from './components/PrintReport';
+import Tour, { STEPS } from './components/Tour';
+
+const TABS: { id: TabId; label: string; icon: string }[] = [
+  { id: 'calc', label: 'Tính', icon: 'M5 3h14v18H5zM8 7h8M8 12h2M14 12h2M8 16h2M14 16h2' },
+  { id: 'compare', label: 'So sánh', icon: 'M5 20V10M12 20V4M19 20v-7' },
+  { id: 'prepay', label: 'Trả trước', icon: 'M12 3v13M6 11l6 6 6-6M5 21h14' },
+  { id: 'quote', label: 'Báo giá', icon: 'M4 5h16v11H10l-5 4v-4H4zM8 9h8M8 12h5' },
+  { id: 'saved', label: 'Đã lưu', icon: 'M6 3h12v18l-6-4-6 4z' },
+];
 
 const App: React.FC = () => {
-  const [inputs, setInputs] = useState<LoanInputs>({
-    loanAmount: 500000000,
-    interestRate: 8.5,
-    fixedRateMonths: 12,
-    floatingInterestRate: 11.5,
-    loanTermMonths: 60,
-    repaymentMethod: 'fixed_principal'
-  });
+  const [s, setS] = useState<Inputs>(loadInitial);
+  const [tab, setTab] = useState<TabId>('calc');
+  const [saved, setSaved] = useState<SavedLoan[]>(loadSaved);
+  const [feedback, setFeedback] = useState(false);
+  const [tour, setTour] = useState(false);
+  const [menu, setMenu] = useState(false);
+  const [toast, setToast] = useState('');
+  const good = useRef<Partial<Values>>({});
+  const menuRef = useRef<HTMLDivElement>(null);
 
-  const [isFeedbackOpen, setIsFeedbackOpen] = useState(false);
+  const set = useCallback((p: Partial<Inputs>) => setS((old) => ({ ...old, ...p })), []);
+  const { values: v, errors } = useMemo(() => validate(s, good.current), [s]);
+  const loan = useMemo(() => toLoan(s, v), [s, v]);
+  const result = useMemo(() => calculate(loan), [loan]);
 
-  const result = useMemo(() => calculateLoan(inputs), [inputs]);
+  useEffect(() => { good.current = v; }, [v]);
+  useEffect(() => { saveDraft(s); }, [s]);
 
-  const handleShare = async () => {
+  // Hướng dẫn tự mở ở lần đầu vào từng tab.
+  useEffect(() => {
+    setTour(false);
+    if (tourSeen().includes(tab)) return;
+    const t = setTimeout(() => setTour(true), 500);
+    return () => clearTimeout(t);
+  }, [tab]);
+
+  useEffect(() => {
+    if (!toast) return;
+    const t = setTimeout(() => setToast(''), 3200);
+    return () => clearTimeout(t);
+  }, [toast]);
+
+  useEffect(() => {
+    if (!menu) return;
+    const close = (e: Event) => {
+      if (e instanceof KeyboardEvent ? e.key === 'Escape' : !menuRef.current?.contains(e.target as Node)) setMenu(false);
+    };
+    document.addEventListener('pointerdown', close);
+    document.addEventListener('keydown', close);
+    return () => {
+      document.removeEventListener('pointerdown', close);
+      document.removeEventListener('keydown', close);
+    };
+  }, [menu]);
+
+  const go = (t: TabId) => { setTab(t); window.scrollTo(0, 0); };
+  const doneTour = useCallback(() => { markTour([tab]); setTour(false); }, [tab]);
+  const skipTour = useCallback(() => { markTour(Object.keys(STEPS)); setTour(false); setToast('Bấm dấu ? khi cần xem lại hướng dẫn'); }, []);
+
+  const keep = (list: SavedLoan[]) => {
+    const ok = storeSaved(list);
+    if (ok) setSaved(list);
+    return ok;
+  };
+  const suggested = `Vay ${short(loan.amount)}, ${loan.term} tháng`;
+  const save = (name: string) =>
+    setToast(
+      keep([{ id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, name, savedAt: Date.now(), inputs: s }, ...saved])
+        ? `Đã lưu "${name}". Xem lại ở tab Đã lưu`
+        : 'Trình duyệt đang chặn lưu dữ liệu. Hãy tắt chế độ ẩn danh hoặc xuất file',
+    );
+
+  const share = async () => {
+    const url = shareUrl(s);
     if (navigator.share) {
       try {
-        await navigator.share({
-          title: 'Kết quả tính trả góp EasyVay',
-          text: `Tính toán khoản vay ${formatVND(inputs.loanAmount)} - Trả tháng đầu: ${formatVND(result.firstMonthlyPayment)}`,
-          url: window.location.href,
-        });
-      } catch (err) {
-        console.error('Error sharing:', err);
+        await navigator.share({ title: 'Kết quả tính trả góp EasyVay', text: `${suggested}, tháng cao nhất ${vnd(result.peak.payment)}`, url });
+        return;
+      } catch (e) {
+        if ((e as Error).name === 'AbortError') return;
       }
-    } else {
-      alert('Trình duyệt của bạn không hỗ trợ chia sẻ nhanh. Hãy copy đường link!');
+    }
+    try {
+      await navigator.clipboard.writeText(url);
+      setToast('Đã sao chép link kèm số liệu, không gồm thu nhập');
+    } catch {
+      setToast('Không sao chép được link trên trình duyệt này');
     }
   };
 
-  const handlePrint = () => {
-    window.print();
+  const excel = async () => {
+    setMenu(false);
+    setToast('Đang tạo file Excel…');
+    try {
+      const { exportExcel } = await import('./utils/excel');
+      await exportExcel(s, v, loan, result);
+      setToast('Đã tải file Excel');
+    } catch {
+      setToast('Không tạo được file Excel. Bạn thử lại nhé');
+    }
+  };
+  const print = () => { setMenu(false); setTimeout(() => window.print(), 50); };
+
+  const text = (n: number | undefined, old: string) => (n === undefined ? old : String(n).replace('.', ','));
+  const applyQuote = (q: Quote, target: 'A' | 'B' | 'C') => {
+    if (target === 'A') {
+      const term = q.term ? Math.min(TERM_MAX, Math.max(TERM_MIN, Math.round(q.term / 6) * 6)) : s.term;
+      set({ rate: text(q.rate, s.rate), fix: text(q.fix, s.fix), float: text(q.float, s.float), prepayFee: text(q.fee, s.prepayFee), term });
+      go('calc');
+    } else {
+      const i = target === 'B' ? 0 : 1;
+      set({ offers: s.offers.map((o, j) => (j === i ? { ...o, rate: text(q.rate, ''), fix: text(q.fix, ''), float: text(q.float, '') } : o)) as [Offer, Offer] });
+      go('compare');
+    }
+    setToast(`Đã điền vào Gói ${target}`);
   };
 
+  const before = result.rows[loan.fix - 1];
+  const after = result.rows[loan.fix];
+  const jump = before && after ? after.payment - before.payment : 0;
+
   return (
-    <div className="min-h-screen pb-10 bg-slate-50 text-slate-900">
-      {/* Header - Hidden when printing */}
-      <header className="bg-white border-b border-slate-200 sticky top-0 z-50 print:hidden">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <div className="w-9 h-9 bg-blue-600 rounded-xl flex items-center justify-center text-white shadow-lg">
-              <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
-                <path d="M8 16.5a1.5 1.5 0 11-3 0 1.5 1.5 0 013 0zM15 16.5a1.5 1.5 0 11-3 0 1.5 1.5 0 013 0z" />
-                <path d="M3 4a1 1 0 00-1 1v10a1 1 0 001 1h1.05a2.5 2.5 0 014.9 0H10a1 1 0 001-1V5a1 1 0 00-1-1H3zM14 7a1 1 0 00-1 1v6.05a2.5 2.5 0 014.9 0H19a1 1 0 001-1V8a1 1 0 00-1-1h-5z" />
-              </svg>
-            </div>
-            <div className="flex flex-col">
-              <div className="flex items-baseline gap-2">
-                <h1 className="text-xl font-black tracking-tight text-slate-800 leading-none">
-                  EasyVay
-                </h1>
-                <span className="text-[9px] text-slate-400 font-medium italic opacity-70">create by Just Thanh</span>
-              </div>
-              <span className="text-[10px] text-blue-600 font-bold uppercase tracking-widest">Financial Tool</span>
-            </div>
-          </div>
-          
-          <div className="flex items-center gap-2 sm:gap-4">
-            <button 
-              onClick={() => setIsFeedbackOpen(true)}
-              className="p-2 text-slate-500 hover:bg-slate-100 rounded-lg transition-colors group relative"
-              title="Góp ý & Đánh giá"
-            >
-              <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 group-hover:text-amber-500 transition-colors" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.382-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z" />
-              </svg>
-              <span className="absolute -top-1 -right-1 flex h-2 w-2">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75"></span>
-                <span className="relative inline-flex rounded-full h-2 w-2 bg-amber-500"></span>
-              </span>
-            </button>
-            <button 
-              onClick={handlePrint}
-              className="p-2 text-slate-500 hover:bg-slate-100 rounded-lg transition-colors"
-              title="In báo cáo"
-            >
-              <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 00-2 2h2m2 4h10a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
-              </svg>
-            </button>
-            <button 
-              onClick={handleShare}
-              className="flex items-center gap-2 bg-slate-900 text-white px-4 py-2 rounded-xl text-sm font-bold hover:bg-slate-800 transition-all shadow-md shadow-slate-200"
-            >
-              <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z" />
-              </svg>
-              <span className="hidden sm:inline">Chia sẻ</span>
-            </button>
-          </div>
-        </div>
-      </header>
-
-      <main className="max-w-7xl mx-auto px-3 sm:px-6 pt-6 sm:pt-8">
-        <div className="flex flex-col lg:flex-row gap-6 sm:gap-10">
-          
-          {/* Sidebar: Inputs */}
-          <div className="w-full lg:w-80 shrink-0 print:hidden">
-            <div className="lg:sticky lg:top-24 space-y-4">
-              <InputSection inputs={inputs} setInputs={setInputs} />
-              <div className="p-4 bg-white rounded-2xl border border-slate-200 shadow-sm">
-                <h4 className="text-[10px] font-black uppercase text-slate-400 tracking-widest mb-2">Ghi chú nhanh</h4>
-                <div className="space-y-3">
-                  <div className="flex gap-3">
-                    <div className="w-1.5 h-1.5 rounded-full bg-blue-500 mt-1.5 shrink-0"></div>
-                    <p className="text-[11px] text-slate-600 leading-relaxed">
-                      Lãi suất có thể thay đổi tùy chính sách từng ngân hàng.
-                    </p>
+    <>
+      <div className={`app tab-${tab}`}>
+        <header>
+          <div className="wrap">
+            <img src="/icon.svg" alt="" width="44" height="44" />
+            <div className="brand"><h1>Easy<span>Vay</span></h1><small>created by JustThanh</small></div>
+            <div className="actions" data-tour="actions">
+              <button className="icon" aria-label="Xem hướng dẫn" title="Xem hướng dẫn" onClick={() => setTour(true)}>?</button>
+              <button className="icon" aria-label="Góp ý và đánh giá" title="Góp ý và đánh giá" onClick={() => setFeedback(true)}>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1 6.2-5.5-3-5.5 3 1-6.2L3 9.6l6.2-.9z" /></svg>
+                <span>Góp ý</span>
+              </button>
+              <div className="menu" ref={menuRef}>
+                <button className="dark" aria-expanded={menu} onClick={() => setMenu(!menu)}>Lưu<span className="wide"> / Xuất</span></button>
+                {menu && (
+                  <div className="pop">
+                    <button onClick={() => { setMenu(false); save(suggested); }}>Lưu để xem lại sau</button>
+                    <button onClick={print}>In hoặc lưu PDF</button>
+                    <button onClick={excel}>Tải file Excel</button>
+                    <button onClick={() => { setMenu(false); share(); }}>Chia sẻ link</button>
                   </div>
-                  <div className="flex gap-3">
-                    <div className="w-1.5 h-1.5 rounded-full bg-amber-500 mt-1.5 shrink-0"></div>
-                    <p className="text-[11px] text-slate-600 leading-relaxed">
-                      Nên chuẩn bị thêm 10-15% giá trị xe cho các loại thuế phí lăn bánh.
-                    </p>
-                  </div>
-                </div>
+                )}
               </div>
             </div>
           </div>
+        </header>
 
-          {/* Dashboard Area */}
-          <div className="flex-1 space-y-6 sm:space-y-8">
-            <SummaryCards result={result} />
-            
-            <div className="grid grid-cols-1 gap-6 sm:gap-8">
-              <Visualizations result={result} />
-              <AmortizationTable result={result} />
-            </div>
+        <nav className="tabs" aria-label="Tính năng" data-tour="tabs">
+          {TABS.map((t) => (
+            <button key={t.id} className={`t-${t.id}`} aria-current={tab === t.id ? 'page' : undefined} onClick={() => go(t.id)}>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d={t.icon} /></svg>
+              {t.label}
+            </button>
+          ))}
+        </nav>
 
-            {/* AI Advisor - Moved to the bottom */}
-            <div className="print:hidden">
-              <AIAdvisor inputs={inputs} result={result} />
+        <div className="wrap hero">
+          <div className="peak" data-tour="hero">
+            <p>Tháng trả cao nhất: tháng {result.peak.month}</p>
+            <p className="big">{vnd(result.peak.payment)}</p>
+            <div className="sub">
+              <p>Tháng đầu <b>{vnd(result.rows[0].payment)}</b></p>
+              {Math.abs(jump) > 500 && <p>Hết ưu đãi: trả {jump > 0 ? 'thêm' : 'ít hơn'} {vnd(Math.abs(jump))}/tháng.</p>}
             </div>
           </div>
+          <div className="side">
+            <div className="stat"><p>Số nợ gốc vay</p><b>{vnd(loan.amount)}</b><small>Tổng phải trả {short(loan.amount + result.interest)}</small></div>
+            <div className="stat red"><p>Tổng lãi phải trả</p><b>{vnd(result.interest)}</b><small>Bằng {pct(Math.round((result.interest / loan.amount) * 100))} tiền vay, {loan.term} tháng</small></div>
+          </div>
         </div>
-      </main>
 
-      {/* Feedback Modal */}
-      <FeedbackModal isOpen={isFeedbackOpen} onClose={() => setIsFeedbackOpen(false)} />
+        <main className="wrap">
+          {tab === 'calc' && <CalcTab s={s} set={set} v={v} errors={errors} loan={loan} result={result} />}
+          {tab === 'compare' && <CompareTab s={s} set={set} loan={loan} onUse={(o) => { set({ rate: o.rate, fix: o.fix, float: o.float }); go('calc'); setToast('Đã dùng gói này để tính'); }} />}
+          {tab === 'prepay' && <PrepayTab s={s} set={set} v={v} errors={errors} loan={loan} result={result} />}
+          {tab === 'quote' && <QuoteTab onApply={applyQuote} />}
+          {tab === 'saved' && (
+            <SavedTab
+              list={saved}
+              suggested={suggested}
+              onSave={save}
+              onOpen={(x) => { setS(x.inputs); go('calc'); setToast(`Đã mở "${x.name}"`); }}
+              onDelete={(id) => keep(saved.filter((x) => x.id !== id))}
+            />
+          )}
+          <p className="mute foot">Kết quả chỉ để tham khảo. Con số cuối cùng theo hợp đồng của ngân hàng.</p>
+        </main>
 
-      <footer className="max-w-7xl mx-auto px-4 mt-16 text-center text-slate-400 text-[10px] sm:text-xs pb-10 border-t border-slate-100 pt-8 print:mt-8">
-        <p className="font-medium">© 2024 EasyVay - Professional Financial Calculator</p>
-        <p className="mt-1">Thông tin được cung cấp chỉ mang tính chất dự toán tham khảo.</p>
-      </footer>
-    </div>
+        {toast && <p className="toast" role="status">{toast}</p>}
+        {tour && <Tour key={tab} tab={tab} onDone={doneTour} onSkip={skipTour} />}
+        {feedback && <FeedbackModal onClose={() => setFeedback(false)} />}
+      </div>
+      <PrintReport s={s} v={v} loan={loan} result={result} />
+    </>
   );
 };
 

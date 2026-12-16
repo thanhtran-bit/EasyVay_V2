@@ -1,28 +1,26 @@
+# EasyVay
 
-# 🚗 EasyVay - Trợ Lý Tính Trả Góp Xe Chuyên Nghiệp
+App tính trả góp mua xe, created by JustThanh.
 
-Chào mừng bạn! Đây là hướng dẫn giúp bạn đưa ứng dụng này lên mạng chỉ trong vài phút.
+## Tính năng
+- **Tính:** tiền trả từng tháng, tổng lãi, biểu đồ và lịch trả nợ.
+- **So sánh:** gói đang nhập với hai gói tự điền.
+- **Trả trước:** số tiền tiết kiệm sau khi trừ phí.
+- **Báo giá:** đọc tin nhắn của ngân hàng và điền vào khoản vay (chạy trên máy người dùng).
+- **Đã lưu:** lưu khoản vay trong trình duyệt để xem lại.
+- In hoặc lưu PDF, tải Excel, chia sẻ link kèm số liệu, góp ý và đánh giá, hướng dẫn từng ô.
 
-## 🌟 Cách đưa lên web (Dành cho người mới)
+## Chạy và đưa lên web
+```
+npm install
+npm run dev
+npm run build
+```
+Vercel tự build lại khi có thay đổi trên nhánh `main`. App không cần API key.
 
-### 1. Chuẩn bị
-- Đăng ký tài khoản tại [GitHub](https://github.com) và [Vercel](https://vercel.com).
-- Lấy API Key miễn phí tại [Google AI Studio](https://aistudio.google.com/app/apikey).
+## Bật nhận góp ý qua email (làm một lần)
+1. Sau khi web đã lên, mở web và gửi thử một góp ý. Lần đầu app có thể báo chưa gửi được.
+2. Mở hộp thư nhận góp ý, tìm email của FormSubmit (xem cả mục Spam) và bấm kích hoạt.
+3. Gửi thử lại. Từ đó góp ý sẽ về email.
 
-### 2. Các bước thực hiện
-1. **Tạo kho lưu trữ:** Trên GitHub, tạo "New Repository" tên là `easyvay`. Tải tất cả file lên đó.
-2. **Triển khai:** Trên Vercel, chọn dự án `easyvay` từ GitHub để "Import".
-3. **Cài đặt AI:** Trong lúc đợi Deploy, tìm mục **Settings > Environment Variables** trên Vercel. 
-   - Thêm `API_KEY` (Tên) và dán mã của bạn vào (Giá trị).
-4. **Hoàn tất:** Nhấn Deploy lại (nếu cần). Bạn sẽ có link web chính thức!
-
-## 📲 Cài đặt vào điện thoại (PWA)
-1. Mở link web bằng **Safari** (trên iPhone) hoặc **Chrome** (trên Android).
-2. Chọn **"Thêm vào màn hình chính"** (Add to Home Screen).
-3. Ứng dụng sẽ xuất hiện như một App thật, chạy toàn màn hình và cực nhanh.
-
-## 🛠 Tính năng chính
-- **Tính toán chính xác:** Gốc chia đều hoặc trả góp đều (Annuity).
-- **Biểu đồ trực quan:** Theo dõi dư nợ và phân bổ tiền lãi.
-- **Trợ lý AI:** Tư vấn mức thu nhập an toàn và lựa chọn gói vay.
-- **Báo cáo chuyên nghiệp:** Có chế độ In (Print) để gửi khách hàng.
+Đổi email nhận: sửa `OWNER` trong `components/FeedbackModal.tsx`.

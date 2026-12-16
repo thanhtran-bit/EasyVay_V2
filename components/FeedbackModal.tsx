@@ -1,99 +1,104 @@
+import React, { useEffect, useRef, useState } from 'react';
+import Field from './Field';
 
-import React, { useState } from 'react';
+const OWNER = 'tdtthanh1311@gmail.com';
+const RATING = ['', 'Rất tệ', 'Chưa tốt', 'Tạm ổn', 'Tốt', 'Rất tốt'];
 
-interface Props {
-  isOpen: boolean;
-  onClose: () => void;
-}
+const FeedbackModal: React.FC<{ onClose: () => void }> = ({ onClose }) => {
+  const ref = useRef<HTMLDialogElement>(null);
+  const [stars, setStars] = useState(0);
+  const [message, setMessage] = useState('');
+  const [anonymous, setAnonymous] = useState(true);
+  const [name, setName] = useState('');
+  const [phone, setPhone] = useState('');
+  const [trap, setTrap] = useState('');
+  const [state, setState] = useState<'idle' | 'sending' | 'sent' | 'failed'>('idle');
 
-const FeedbackModal: React.FC<Props> = ({ isOpen, onClose }) => {
-  const [feedback, setFeedback] = useState('');
+  useEffect(() => {
+    const d = ref.current;
+    if (d && !d.open) d.showModal();
+  }, []);
 
-  if (!isOpen) return null;
+  const phoneBad = !anonymous && phone.trim() !== '' && !/^\+?[\d\s.]{9,15}$/.test(phone.trim());
+  const ready = (stars > 0 || message.trim() !== '') && !phoneBad;
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const content = () => ({
+    'Đánh giá': stars ? `${stars}/5 (${RATING[stars]})` : 'Không chấm điểm',
+    'Nội dung': message.trim() || '(không có)',
+    'Người gửi': anonymous ? 'Ẩn danh' : name.trim() || '(không ghi tên)',
+    'Số điện thoại': anonymous ? '(ẩn danh)' : phone.trim() || '(không cung cấp)',
+  });
+
+  const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!feedback.trim()) return;
-
-    const subject = encodeURIComponent('Góp ý đánh giá ứng dụng EasyVay');
-    const body = encodeURIComponent(feedback);
-    window.location.href = `mailto:tdtthanh1311@gmail.com?subject=${subject}&body=${body}`;
-    
-    // Close modal after triggering mail client
-    setFeedback('');
-    onClose();
+    if (!ready || state === 'sending') return;
+    setState('sending');
+    try {
+      const res = await fetch(`https://formsubmit.co/ajax/${OWNER}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({ _subject: `EasyVay: góp ý mới${stars ? ` (${stars}/5 sao)` : ''}`, _template: 'table', _honey: trap, ...content() }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || String(data.success) !== 'true') throw new Error(data.message || String(res.status));
+      setState('sent');
+    } catch {
+      setState('failed');
+    }
   };
 
+  const mailto = `mailto:${OWNER}?subject=${encodeURIComponent('Góp ý ứng dụng EasyVay')}&body=${encodeURIComponent(
+    Object.entries(content()).map(([k, v]) => `${k}: ${v}`).join('\n'),
+  )}`;
+
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 sm:p-6 bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-300">
-      <div 
-        className="bg-white w-full max-w-lg rounded-3xl shadow-2xl overflow-hidden animate-in zoom-in-95 duration-300"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="bg-gradient-to-r from-blue-600 to-indigo-700 px-6 py-6 text-white relative">
-          <button 
-            onClick={onClose}
-            className="absolute right-4 top-4 p-2 hover:bg-white/10 rounded-full transition-colors"
-          >
-            <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-            </svg>
-          </button>
-          <div className="flex items-center gap-3">
-            <div className="w-12 h-12 bg-white/20 rounded-2xl flex items-center justify-center backdrop-blur-md">
-              <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.382-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z" />
-              </svg>
-            </div>
-            <div>
-              <h3 className="text-xl font-black tracking-tight">Góp ý & Đánh giá</h3>
-              <p className="text-blue-100 text-xs font-medium opacity-80">Ý kiến của bạn giúp chúng tôi hoàn thiện hơn</p>
-            </div>
-          </div>
-        </div>
-
-        <form onSubmit={handleSubmit} className="p-6 space-y-6">
-          <div className="space-y-2">
-            <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest block">Nội dung góp ý</label>
-            <textarea
-              autoFocus
-              className="w-full h-40 px-4 py-4 rounded-2xl border-2 border-slate-100 bg-slate-50 focus:border-blue-500 focus:bg-white outline-none transition-all text-sm text-slate-700 font-medium resize-none shadow-inner"
-              placeholder="Hãy chia sẻ trải nghiệm hoặc những tính năng bạn muốn có thêm..."
-              value={feedback}
-              onChange={(e) => setFeedback(e.target.value)}
-            />
-          </div>
-
-          <div className="flex flex-col sm:flex-row gap-3">
-            <button
-              type="button"
-              onClick={onClose}
-              className="flex-1 px-6 py-4 rounded-2xl text-sm font-black text-slate-500 hover:bg-slate-100 transition-all border border-slate-200"
-            >
-              HỦY BỎ
-            </button>
-            <button
-              type="submit"
-              disabled={!feedback.trim()}
-              className={`flex-1 px-6 py-4 rounded-2xl text-sm font-black text-white shadow-xl shadow-blue-100 transition-all flex items-center justify-center gap-2 ${feedback.trim() ? 'bg-blue-600 hover:bg-blue-700 active:scale-95' : 'bg-slate-300 cursor-not-allowed'}`}
-            >
-              <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" />
-              </svg>
-              GỬI GÓP Ý
-            </button>
-          </div>
-
-          <div className="pt-2 text-center">
-            <p className="text-[10px] text-slate-400 font-medium">
-              Gửi trực tiếp tới: <span className="text-blue-500 font-bold">tdtthanh1311@gmail.com</span>
-            </p>
-          </div>
-        </form>
+    <dialog ref={ref} className="modal" aria-labelledby="fb-title" onClose={onClose} onClick={(e) => e.target === ref.current && ref.current?.close()}>
+      <div className="modalHead">
+        <h2 id="fb-title">Góp ý và đánh giá</h2>
+        <button aria-label="Đóng" onClick={() => ref.current?.close()}>×</button>
       </div>
-      {/* Click outside to close */}
-      <div className="absolute inset-0 -z-10" onClick={onClose}></div>
-    </div>
+      {state === 'sent' ? (
+        <div className="modalBody">
+          <p className="find">Đã gửi góp ý. Cảm ơn bạn!</p>
+          <button className="main" onClick={() => ref.current?.close()}>Đóng</button>
+        </div>
+      ) : (
+        <form className="modalBody" onSubmit={submit}>
+          <fieldset>
+            <legend>Bạn thấy EasyVay thế nào?</legend>
+            <div className="stars">
+              {[1, 2, 3, 4, 5].map((n) => (
+                <button type="button" key={n} className={n <= stars ? 'on' : ''} aria-pressed={n === stars} aria-label={`${n} sao, ${RATING[n]}`} onClick={() => setStars(n)}>
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2.6 2.9 5.9 6.5.9-4.7 4.6 1.1 6.5-5.8-3.1-5.8 3.1 1.1-6.5L2.6 9.4l6.5-.9z" /></svg>
+                </button>
+              ))}
+              <span>{RATING[stars]}</span>
+            </div>
+          </fieldset>
+          <div className="field">
+            <label htmlFor="fb">Nội dung góp ý</label>
+            <textarea id="fb" rows={4} maxLength={3000} value={message} onChange={(e) => setMessage(e.target.value)} placeholder="Điều bạn thích, lỗi bạn gặp hoặc tính năng muốn có thêm" />
+          </div>
+          <fieldset>
+            <legend>Thông tin của bạn</legend>
+            <div className="seg">
+              <button type="button" aria-pressed={anonymous} onClick={() => setAnonymous(true)}>Ẩn danh</button>
+              <button type="button" aria-pressed={!anonymous} onClick={() => setAnonymous(false)}>Để lại liên hệ</button>
+            </div>
+          </fieldset>
+          {!anonymous && (
+            <div className="two">
+              <Field text maxLength={60} label="Tên" placeholder="Tùy chọn" value={name} onChange={setName} />
+              <Field text maxLength={16} label="Số điện thoại" placeholder="Tùy chọn" value={phone} onChange={setPhone} error={phoneBad ? 'Số điện thoại chưa đúng' : undefined} />
+            </div>
+          )}
+          <input className="trap" tabIndex={-1} autoComplete="off" aria-hidden="true" value={trap} onChange={(e) => setTrap(e.target.value)} />
+          {state === 'failed' && <p className="ask" role="alert">Chưa gửi được. Bạn thử lại, hoặc <a href={mailto}>gửi bằng ứng dụng email</a> (người nhận sẽ thấy địa chỉ email của bạn).</p>}
+          <button className="main" disabled={!ready || state === 'sending'}>{state === 'sending' ? 'Đang gửi…' : 'Gửi góp ý'}</button>
+          <p className="mute">Góp ý được chuyển tới email của người làm app qua dịch vụ FormSubmit. Số liệu khoản vay của bạn không được gửi kèm.</p>
+        </form>
+      )}
+    </dialog>
   );
 };
 

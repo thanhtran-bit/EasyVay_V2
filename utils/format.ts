@@ -1,29 +1,15 @@
+export const vnd = (n: number) => Math.round(n).toLocaleString('vi-VN') + ' ₫';
 
-export const formatVND = (value: number) => {
-  return new Intl.NumberFormat('vi-VN', {
-    style: 'currency',
-    currency: 'VND',
-    maximumFractionDigits: 0,
-  }).format(value);
-};
+export const short = (n: number) =>
+  n >= 1e9
+    ? (n / 1e9).toLocaleString('vi-VN', { maximumFractionDigits: 2 }) + ' tỷ'
+    : (n / 1e6).toLocaleString('vi-VN', { maximumFractionDigits: 1 }) + ' triệu';
 
-export const formatPercent = (value: number) => {
-  return `${value}%`;
-};
+export const pct = (n: number) => n.toLocaleString('vi-VN', { maximumFractionDigits: 2 }) + '%';
 
-/**
- * Định dạng số với dấu chấm phân cách nghìn để dùng trong thẻ input text
- */
-export const formatNumberWithDots = (value: number | string): string => {
-  if (!value && value !== 0) return '';
-  const num = typeof value === 'string' ? value.replace(/\D/g, '') : value.toString();
-  if (num === '') return '';
-  return num.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-};
+export const digits = (s: string) => s.replace(/\D/g, '');
 
-/**
- * Loại bỏ dấu chấm để lấy giá trị số nguyên
- */
-export const parseFormattedNumber = (value: string): number => {
-  return parseInt(value.replace(/\./g, ''), 10) || 0;
-};
+export const dots = (s: string) => (digits(s) ? Number(digits(s)).toLocaleString('vi-VN') : '');
+
+export const dateTime = (t: number) =>
+  new Date(t).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit', year: 'numeric' });

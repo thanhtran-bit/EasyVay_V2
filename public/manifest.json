@@ -1,0 +1,12 @@
+{
+  "short_name": "EasyVay",
+  "name": "EasyVay - Tính toán trả góp",
+  "icons": [
+    { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ],
+  "start_url": "/",
+  "display": "standalone",
+  "theme_color": "#0065e0",
+  "background_color": "#f5f8fc"
+}

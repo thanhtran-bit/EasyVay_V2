@@ -1,30 +1,60 @@
+export type TabId = 'calc' | 'compare' | 'prepay' | 'quote' | 'saved';
 
-export type RepaymentMethod = 'fixed_principal' | 'annuity';
-
-export interface LoanInputs {
-  loanAmount: number; 
-  interestRate: number; 
-  fixedRateMonths: number; 
-  floatingInterestRate: number; 
-  loanTermMonths: number;
-  repaymentMethod: RepaymentMethod;
+export interface Offer {
+  name: string;
+  rate: string;
+  fix: string;
+  float: string;
 }
 
-export interface AmortizationRow {
+/** Những gì người dùng nhập. Giữ dạng chuỗi để ô nhập không tự sửa khi đang gõ. */
+export interface Inputs {
+  price: string;
+  down: number;
+  rate: string;
+  fix: string;
+  float: string;
+  term: number;
+  annuity: boolean;
+  income: string;
+  prepayAmount: string;
+  prepayMonth: number;
+  prepayFee: string;
+  offers: [Offer, Offer];
+}
+
+export type NumField = 'price' | 'rate' | 'fix' | 'float' | 'income' | 'prepayAmount' | 'prepayFee';
+export type Values = Record<NumField, number>;
+export type Errors = Partial<Record<NumField, string>>;
+
+export interface Loan {
+  amount: number;
+  rate: number;
+  fix: number;
+  float: number;
+  term: number;
+  annuity: boolean;
+}
+
+export interface Row {
   month: number;
   payment: number;
   principal: number;
   interest: number;
-  remainingBalance: number;
-  isFloating: boolean;
+  balance: number;
+  floating: boolean;
 }
 
-export interface CalculationResult {
-  firstMonthlyPayment: number; 
-  lastMonthlyPayment: number;  
-  isConstantPayment: boolean;
-  totalInterest: number;
-  totalPayment: number;
-  principalAmount: number;
-  schedule: AmortizationRow[];
+export interface Result {
+  rows: Row[];
+  interest: number;
+  fee: number;
+  peak: Row;
+}
+
+export interface SavedLoan {
+  id: string;
+  name: string;
+  savedAt: number;
+  inputs: Inputs;
 }
